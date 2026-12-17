@@ -109,8 +109,8 @@ const itIc = it => noGold(it) ? (gtOf(it).icon || 'gift') : CAT(it.cat).icon;
 const noGold = it => { const g = gtOf(it); return !!(g && !g.gold) };
 const specM = it => { const pr = `<div>${t('priceS')}<b>${fmt(it.price)}${it.was ? `<s class="was">${fmt(it.was)}</s>` : ''}</b></div>`;
   if (noGold(it)) return `<div class="m"><div>${t('gType')}<b>${esc(nm(gtOf(it)))}${isPkg(it) ? ` <small class="pkc">${it.parts.length} ${t('pkgCnt')}</small>` : ''}</b></div>${pr}</div>`;
-  if (it.stone && nm(it.stone)) return `<div class="m m3"><div>${t('kr2')}<b>${it.karat}</b></div><div>${t('stones')}<b>${esc(nm(it.stone))}</b></div>${pr}</div>`;
-  return `<div class="m"><div>${t('karatGold')}<b>${it.karat}</b></div>${pr}</div>` };
+  if (it.stone && nm(it.stone)) return `<div class="m m3"><div>${t('kr2')}<b>${it.karat || '—'}</b></div><div>${t('stones')}<b>${esc(nm(it.stone))}</b></div>${pr}</div>`;
+  return `<div class="m"><div>${t('karatGold')}<b>${it.karat || '—'}</b></div>${pr}</div>` };
 const isPkg = it => !!(it && it.parts && it.parts.length), isCardIt = it => { const g = it && gtOf(it); return !!(g && g.kind === 'card' && !g.gold) };
 const partIt = p => p.item ? byId(p.item) : null;
 const partOpts = p => { const x = partIt(p); if (x) return x.weights && x.weights.length ? x.weights : (+x.weight ? [{ w: +x.weight, price: +x.price || 0 }] : []); return +p.w ? [{ w: +p.w, price: +p.price || 0 }] : [] };
@@ -137,6 +137,16 @@ const catSty = c => (c.bgL ? `--cbl1:${c.bgL};--cbl2:${shadeHex(c.bgL, isLightHe
 const CAT = k => S.categories.find(c => c.key === k) || { ar: k, en: k, icon: 'gem' };
 const waNum = S.whatsapp[0];
 const waLink = txt => `https://wa.me/${waNum}?text=${encodeURIComponent(txt)}`;
+/* إرسال للمحل بضغطة واحدة: على الجوال تُفتح المشاركة بالرسالة مع بطاقة القطعة أو فاتورة المهر معاً، فيختار العميل واتساب ثم محادثة المحل.
+   حيث لا يمكن مشاركة الصور (الكمبيوتر): تُحفظ البطاقة على الجهاز وتُفتح محادثة المحل بالرسالة لإرفاقها. رابط واتساب وحده لا يحمل صوراً. */
+const canFiles = fl => { try { return !!(window.isSecureContext && location.protocol !== 'file:' && typeof navigator.share === 'function' && navigator.canShare && navigator.canShare({ files: fl })) } catch (e) { return false } };
+const filesOK = () => canFiles([new File(['x'], 'card.png', { type: 'image/png' })]);
+async function sendShop(text, files, pre) {
+  files = (files || []).filter(Boolean);
+  if (files.length && !pre && canFiles(files)) {
+    toast(t('pickShop')); try { await navigator.share({ files, text }); return 'share' } catch (e) { if (e && e.name === 'AbortError') return 'abort' } }
+  files.forEach((f, k) => setTimeout(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000) }, k * 400));
+  const u = waLink(text); let w = pre; if (w && !w.closed) { try { w.location.href = u } catch (e) { w = null } } else w = window.open(u, '_blank'); if (!w && !window.__RS_EDIT) location.href = u; if (files.length) toast(t('attachCard')); return 'save' }
 const pageUrl = () => location.protocol.startsWith('http') ? location.origin + location.pathname : '';
 const absImg = p => location.protocol.startsWith('http') ? new URL(p, location.href).href : '';
 const toast = m => { const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2200) };
@@ -144,7 +154,17 @@ const toast = m => { const e = $('#toast'); e.textContent = m; e.classList.add('
 const frameCss = src => { const f = (S.frames || {})[src]; return f ? `style="object-position:${f.pos || '50% 50%'};transform-origin:${f.pos || '50% 50%'};transform:scale(${f.zoom || 1})"` : '' };
 const pic = (src, icon = 'gem', extra = '') => src ? `<img src="${drv(src)}" alt="" loading="lazy" decoding="async" draggable="false" ${extra}>` : `<span class="ph">${ic(icon)}</span>`;
 const firstImg = it => (it.imgs && it.imgs[0]) || '';
+/* الثريدي: يظهر المنتج مجسّماً يدور 360° إن كانت الميزة مفعّلة في اللوحة ولهذا المنتج ملف ثريدي */
+const has3d = it => !!(it && S.d3 && S.d3.on && it.model && it.d3 !== false && !isPkg(it) && !isCardIt(it) && !(it.cat === giftCat() && (it.imgs || []).length > 1));
+const d3B = it => has3d(it) ? '<span class="d3b">360°</span>' : '';
+let d3L = 0;
+function d3Lib() { if (d3L) return; d3L = 1; if (window.customElements && customElements.get('model-viewer')) return; const s = document.createElement('script'); s.type = 'module'; s.src = window.__RS_D3LIB || 'assets/3d/model-viewer.min.js'; document.head.appendChild(s);
+  if (!window.__RS_EDIT && window.customElements) customElements.whenDefined('model-viewer').then(() => { try { customElements.get('model-viewer').dracoDecoderLocation = 'assets/3d/draco/' } catch (e) { } }) }
+setTimeout(() => { if (!window.__RS_EDIT && S.d3 && S.d3.on && ITEMS.some(has3d)) d3Lib() }, 2500);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const yVid = v => { const s0 = String(v || ''); let m = s0.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]+)/); if (m) return `<iframe src="https://drive.google.com/file/d/${m[1]}/preview" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe>`;
+    m = s0.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|shorts\/|embed\/))([\w-]{6,})/); if (m) return `<iframe src="https://www.youtube.com/embed/${m[1]}?playsinline=1&rel=0" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe>`;
+    return `<video src="${esc(s0)}" controls playsinline preload="metadata"></video>` };
 
 /* ===== خطوط الهوية: خط للموقع كله وخط للعناوين (من Google Fonts أو ملف خط مرفوع) ===== */
 (() => { const F = S.fonts || {}; let css = '';
@@ -167,6 +187,8 @@ function applyTheme() {
   { const pe = $('#promo'), pb = S.promoBg || '#f5e2c9'; if (pe && hexRgb(pb)) { const lt = isLightHex(pb), ink = lt ? (isLightHex(S.colors.light.ink) ? '#2b1d14' : S.colors.light.ink) : (isLightHex(S.colors.dark.ink) ? S.colors.dark.ink : '#f5ead9');
     const mx = (x, y, t) => '#' + hexRgb(x).map((v, i) => Math.round(v + (hexRgb(y)[i] - v) * t).toString(16).padStart(2, '0')).join('');
     pe.style.background = pb; pe.style.setProperty('--pink', ink); pe.style.setProperty('--pmut', mx(ink, pb, .32)) } }
+  /* v33: طول وعرض إعلان جهّزي مهرك كما يُضبطان في الاستوديو */
+  { const pe = $('#promo'); if (pe) { const h = +S.promoH || 0, w = +S.promoW || 0, wo = w > 0 && w < 100; pe.style.minHeight = pe.style.height = h > 0 ? Math.max(120, Math.min(560, h)) + 'px' : ''; pe.style.width = wo ? `calc((100% - 40px) * ${Math.max(40, w) / 100})` : ''; pe.style.marginLeft = pe.style.marginRight = wo ? 'auto' : '' } }
   $('meta[name=theme-color]').content = c.bg; document.documentElement.classList.toggle('dk', dark);
   $('#theme').innerHTML = ic(dark ? 'sun' : 'moon');
 }
@@ -191,12 +213,38 @@ document.addEventListener('click', e => {
 });
 addEventListener('keydown', e => { if (e.key === 'Escape' && stack.length) { const id = stack[stack.length - 1]; id === 'mahr' ? Mahr.back() : closeOv(id) } });
 
+/* ===== أكثر من بنر في الواجهة: تتحرك وحدها كل 5 ثوانٍ ويُسحب بينها باليد ===== */
+const heroMore = () => ((S.hero || {}).more || []).filter(x => x && (x.img || nm(x.title || {}) || nm(x.sub || {})));
+function heroTx() { const M = heroMore(); $$('[data-hm]').forEach(e => { const [k, f] = e.dataset.hm.split('.'), x = M[+k]; e.textContent = x ? nm(x[f] || {}) : ''; e.hidden = !e.textContent }) }
+/* v33: البنرات المتعددة: سحب بالإصبع أو بالفأرة، والضغط على النقطة يفتح بنرها، والمعاينة تبقى على البنر الذي يُعدَّل */
+function slideAuto(sl, dots) { const n = sl.children.length; let hold = 0; const idx = () => Math.round(Math.abs(sl.scrollLeft) / (sl.clientWidth || 1)), sg = () => getComputedStyle(sl).direction === 'rtl' ? -1 : 1;
+  const mark = k => dots.forEach((d, j) => d.classList.toggle('on', j === k));
+  const go = (k, now) => { k = Math.max(0, Math.min(n - 1, k)); hold = Date.now(); sl.scrollTo({ left: sg() * k * sl.clientWidth, behavior: now ? 'auto' : 'smooth' }); mark(k) };
+  sl.addEventListener('scroll', () => mark(idx()), { passive: true });
+  ['pointerdown', 'touchstart', 'wheel'].forEach(ev => sl.addEventListener(ev, () => { hold = Date.now() }, { passive: true }));
+  dots.forEach((d, j) => { d.setAttribute('role', 'button'); d.setAttribute('aria-label', String(j + 1)); d.onclick = e => { e.preventDefault(); e.stopPropagation(); go(j) } });
+  let pid = null, x0 = 0, s0 = 0, k0 = 0, moved = false;
+  sl.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button) return; pid = e.pointerId; x0 = e.clientX; s0 = sl.scrollLeft; k0 = idx(); moved = false; sl.style.scrollSnapType = 'none'; sl.style.scrollBehavior = 'auto'; sl.classList.add('drag') });
+  const mv = e => { if (pid === null || e.pointerId !== pid) return; const d = e.clientX - x0; if (Math.abs(d) > 4) moved = true; sl.scrollLeft = s0 - d };
+  const up = e => { if (pid === null || e.pointerId !== pid) return; pid = null; sl.classList.remove('drag'); sl.style.scrollSnapType = ''; sl.style.scrollBehavior = ''; const d = e.clientX - x0;
+    if (Math.abs(d) < 40) return go(k0); go(d * sg() < 0 ? k0 + 1 : k0 - 1) };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  sl.addEventListener('click', e => { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false } }, true);
+  sl.addEventListener('dragstart', e => e.preventDefault());
+  let K = window.__RS_HERO; if (K === -1) K = n - 1; if (K != null && K > 0 && K < n) { const j = () => { sl.style.scrollBehavior = 'auto'; sl.scrollLeft = sg() * K * sl.clientWidth; sl.style.scrollBehavior = ''; mark(K) }; j(); requestAnimationFrame(j); setTimeout(j, 80); setTimeout(j, 300); hold = Date.now() + 60000 }
+  clearInterval(sl._t); sl._t = setInterval(() => { if (!sl.isConnected) return clearInterval(sl._t); if (Date.now() - hold < 7000 || document.hidden) return; sl.scrollTo({ left: sg() * ((idx() + 1) % n) * sl.clientWidth, behavior: 'smooth' }) }, 5000) }
+function heroSlides() { const h = $('#hero'), M = heroMore(); if (!h || !M.length || h.dataset.ms) return; h.dataset.ms = 1;
+  const sl = document.createElement('div'), first = document.createElement('div'); sl.className = 'hsl'; first.className = 'hsd'; while (h.firstChild) first.appendChild(h.firstChild); sl.appendChild(first);
+  M.forEach((x, k) => { const d = document.createElement('div'); d.className = 'hsd'; d.innerHTML = `${x.img ? `<img src="${esc(drv(x.img))}" alt="" loading="lazy">` : ''}<div class="htxt"><h2 data-hm="${k}.title"></h2><p data-hm="${k}.sub"></p><button class="gbtn sm" type="button" data-hb="1"><span data-i="heroB">${esc(t('heroB'))}</span>${ic('chev')}</button></div>`; sl.appendChild(d) });
+  h.appendChild(sl); h.classList.add('multi'); h.insertAdjacentHTML('beforeend', `<div class="hdots">${[0, ...M].map((_, k) => `<i class="${k ? '' : 'on'}"></i>`).join('')}</div>`);
+  h.addEventListener('click', e => { if (e.target.closest('[data-hb]')) $('#catsT').scrollIntoView({ behavior: 'smooth', block: 'start' }) });
+  heroTx(); slideAuto(sl, [...h.querySelectorAll('.hdots i')]) }
 /* ===== الصفحة الرئيسية ===== */
 function renderStatic() {
   document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   document.title = `${S.brand.ar} | ${S.brand.en}`;
   $('#lang').textContent = lang === 'ar' ? 'EN' : 'ع';
-  $$('[data-i]').forEach(e => { e.textContent = t(e.dataset.i) });
+  $$('[data-i]').forEach(e => { e.textContent = t(e.dataset.i) }); heroTx();
   $('#brand').textContent = nm(S.brand); $('#brandLatin').textContent = S.brand.latin;
   $('#foot').textContent = S.brand.latin; $('#year').textContent = S.year;
   $('#d1').textContent = nm(S.hours.dayFrom); $('#d2').textContent = nm(S.hours.dayTo);
@@ -218,8 +266,8 @@ function setupOnce() {
   $('#storeMedia').dataset.src = dvId ? 'dv' : S.storeVideo ? 'v' : igId ? 'ig' : '';
   $('#storeMedia').dataset.ig = dvId ? dvId[1] : igId ? igId[1] : '';
   $('#qwa').innerHTML = S.whatsappShow.map((n, i) => `<a class="qpill ${i ? 'alt' : ''}" href="https://wa.me/${S.whatsapp[i]}" target="_blank" rel="noopener">${n}</a>`).join('');
-  $('#wed').innerHTML = S.weddings.map((w, i) => `<button type="button" data-w="${i}" ${w ? '' : 'disabled'}>${pic(w, 'bust')}</button>`).join('');
-  $('#heroBtn').onclick = () => $('#catsT').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('#wed').innerHTML = S.weddings.map((w, i) => { const n = wedMore(w).length; return `<button type="button" data-w="${i}" ${w ? '' : 'disabled'}>${pic(w, 'bust')}${n ? `<span class="wn">${wedMore(w).some(m => m.type === 'video') ? '<svg class="i" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l10.5-6.5z"/></svg>' : '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/></svg>'}<b>${n + 1}</b></span>` : ''}</button>` }).join('');
+  $('#heroBtn').onclick = () => $('#catsT').scrollIntoView({ behavior: 'smooth', block: 'start' }); heroSlides();
   $('#promo').onclick = () => Mahr.open();
   $('#gdet').onclick = () => { if (S.gold.detailsUrl) open(S.gold.detailsUrl, '_blank'); else location.href = waLink(t('inq') + ' ' + t('gi')) };
   $('#lang').onclick = () => { lang = lang === 'ar' ? 'en' : 'ar'; LS.set('yj-lang', lang); Quick.set(null); renderStatic() };
@@ -244,7 +292,7 @@ function renderRail() {
   if (res) {
     $('#resT').textContent = `${t('results')} (${res.length})`;
     n = res.length;
-    html = res.length ? res.map(it => `<button type="button" class="card" data-item="${it.id}">${pic(firstImg(it), itIc(it))}<span class="ct">${esc(nm(it))}</span>${noGold(it) ? '' : `<span class="cw">${G(it.weight)}</span>`}<span class="cp">₪${fmt(it.price)}</span></button>`).join('')
+    html = res.length ? res.map(it => `<button type="button" class="card" data-item="${it.id}">${pic(firstImg(it), itIc(it))}${d3B(it)}<span class="ct">${esc(nm(it))}</span>${noGold(it) ? '' : `<span class="cw">${G(it.weight)}</span>`}<span class="cp">₪${fmt(it.price)}</span></button>`).join('')
       : `<div class="empty">${t('noRes')}</div>`;
   } else {
     const LC = looksCat(), mode = CAT(curCat).show || (curCat === LC ? 'looks' : 'items'), lim = Math.max(1, +S.railMax || 3);
@@ -449,19 +497,20 @@ const Pop = (() => {
   }
   /* إغلاق التركيز فقط والعودة لصورة الإطلالة */
   function unfocus() { item = null; box.classList.remove('focusing'); focus.classList.remove('on'); thumbs() }
+  /* فيديو المنتج: ملف مرفوع، أو رابط Drive (مشغّل Drive)، أو يوتيوب */
   function showItem(it) {
     item = it; clearTimeout(timer);
     const imgs = it.imgs && it.imgs.length ? it.imgs : (look && look.img ? [look.img] : ['']);
-    slide.innerHTML = imgs.map(s => `<div class="isl">${pic(s, itIc(it), frameCss(s))}</div>`).join('');
+    slide.innerHTML = imgs.map(s => `<div class="isl">${pic(s, itIc(it), frameCss(s))}</div>`).join('') + (it.video ? `<div class="isl vsl">${yVid(it.video)}</div>` : '');
     const sr = look || it; $('#istars').innerHTML = sr.stars ? $('#lstars').innerHTML && look ? $('#lstars').innerHTML : Array(5).fill(0).map((_, i) => `<span style="opacity:${i < sr.stars ? 1 : .35}">${ic('star')}</span>`).join('') + (sr.reviews ? `<small>(${sr.reviews} ${t('rev')})</small>` : '') : '';
     slide.scrollLeft = 0;
     $('#iname').textContent = nm(it);
-    $('#ispec').innerHTML = `<div><span>${t('weight')}</span><b>${G(it.weight)}</b></div><div><span>${t('karatGold')}</span><b>${it.karat}</b></div><div><span>${t('price')}</span><b>${fmt(it.price)}${it.was ? `<s class="was">${fmt(it.was)}</s>` : ''}</b></div>`;
+    $('#ispec').innerHTML = `<div><span>${t('weight')}</span><b>${G(it.weight)}</b></div><div><span>${t('karatGold')}</span><b>${it.karat || '—'}</b></div><div><span>${t('price')}</span><b>${fmt(it.price)}${it.was ? `<s class="was">${fmt(it.was)}</s>` : ''}</b></div>`;
     if (noGold(it)) $('#ispec').innerHTML = `<div><span>${t('gType')}</span><b>${esc(nm(gtOf(it)))}</b></div><div><span>${t('price')}</span><b>${fmt(it.price)}${it.was ? `<s class="was">${fmt(it.was)}</s>` : ''}</b></div>`;
     $('#ispec').classList.toggle('two', noGold(it));
     slide.parentNode.querySelectorAll(':scope > .offb').forEach(x => x.parentNode.removeChild(x)); slide.insertAdjacentHTML('afterend', offB(it));
     $('#iwa').href = waLink(`${t('inq')} ${nm(it)} — ${noGold(it) ? nm(gtOf(it)) : G(it.weight) + ' — ' + t('karat') + ' ' + it.karat}\n${absImg(firstImg(it))}`.trim());
-    $('#idots').innerHTML = imgs.length > 1 ? imgs.map(() => '<i></i>').join('') : '';
+    { const nS = imgs.length + (it.video ? 1 : 0); $('#idots').innerHTML = nS > 1 ? Array(nS).fill('<i></i>').join('') : '' }
     box.classList.add('showItem'); box.classList.remove('focusing'); focus.classList.remove('on');
     thumbs(); sync();
   }
@@ -493,7 +542,8 @@ const Pop = (() => {
      ملاحظة: بعض المتصفحات على ويندوز تُسقط الصفحة إن طُلبت مشاركة الجهاز من ملف محلي، لذا لا نطلبها هناك أبداً. */
 const Share = (() => {
   const nativeOK = () => window.isSecureContext && location.protocol !== 'file:' && typeof navigator.share === 'function';
-  const linkFor = (k, v) => pageUrl() ? `${pageUrl()}#${k}=${encodeURIComponent(v)}` : '';
+  /* على الموقع المنشور: رابط القطعة يفتح صفحة صغيرة s/p-xxx.html فيها صورة بطاقتها، فيعرضها واتساب وفيسبوك تحت الرسالة، ثم تنقل الزائر للقطعة نفسها */
+  const linkFor = (k, v) => { const pu = pageUrl(); if (!pu) return ''; if (S.ogPages && (k === 'p' || k === 'w')) return pu.replace(/[^/]*$/, '') + 's/' + k + '-' + String(v).replace(/[^A-Za-z0-9_-]/g, '_') + '.html'; return `${pu}#${k}=${encodeURIComponent(v)}` };
   const msg = (title, link) => `${title} — ${nm(S.brand)}${link ? '\n' + link : ''}`;
   async function copy(txt) {
     try { if (window.isSecureContext && navigator.clipboard) { await navigator.clipboard.writeText(txt); toast(t('copied')); return } } catch (e) {}
@@ -525,10 +575,11 @@ const Share = (() => {
   }
   /* زر واتساب: إرسال للمحل (طلب/استفسار) أو مشاركة مع صديقة */
   function wa({ title, img, link, shopText, friendText, card, pc }) {
-    const shop = waLink(`${shopText}${link ? '\n' + link : ''}`);
-    sheet(t('waWho'), img, opt(shop, 'wa', t('waShop'), 'wa big') + `<button type="button" class="shopt big" id="shFriend">${ic('share')}<span>${t('waFriend')}</span></button>` + (card ? `<button type="button" class="shopt big" id="shSave">${ic('down')}<span>${t(pc ? 'savePc' : 'saveGift')}</span></button>` : ''),
+    const shopTx = `${shopText}${link ? '\n' + link : ''}`, shop = waLink(shopTx);
+    sheet(t('waWho'), img, (card ? `<button type="button" class="shopt wa big" id="shShop">${ic('wa')}<span>${t('waShop')}</span></button>` : opt(shop, 'wa', t('waShop'), 'wa big')) + `<button type="button" class="shopt big" id="shFriend">${ic('share')}<span>${t('waFriend')}</span></button>` + (card ? `<button type="button" class="shopt big" id="shSave">${ic('down')}<span>${t(pc ? 'savePc' : 'saveGift')}</span></button>` : ''),
       card ? t(pc ? 'pcNote' : 'giftCardNote') : link ? t('waNote') : t('shNoteLocal')); $('#shImg').classList.toggle('gcard', !!card); if (card) $('#shSave').onclick = () => saveFileX(card);
     $('#shFriend').onclick = () => { closeOv('shs'); share({ title, img, link, text: friendText, card, pc }) };
+    if (card) $('#shShop').onclick = () => { closeOv('shs'); sendShop(shopTx, [card]) };
   }
   return { share, wa, linkFor };
 })();
@@ -540,6 +591,7 @@ async function saveFileX(f) {
 async function shareIt(title, img, link) { return Share.share({ title, img, link }) }
 
 /* ===== بطاقة المنتج عند مشاركته (مثل بطاقات الهدايا والميزانية): الشعار، الصورة، الاسم، العيار، الوزن، السعر ===== */
+Object.assign(T.ar, { pickShop: 'اختاري واتساب ثم محادثة المحل، فتصله الرسالة مع البطاقة', attachCard: 'حُفظت البطاقة على جهازك، أرفقيها في محادثة المحل مع الرسالة', prepCard: 'جارٍ تجهيز البطاقة…' }); Object.assign(T.en, { pickShop: 'Choose WhatsApp, then the shop chat; the message goes with the card', attachCard: 'The card was saved to your device; attach it in the shop chat with the message', prepCard: 'Preparing the card…' });
 Object.assign(T.ar, { savePc: T.ar.savePc || 'حفظ بطاقة القطعة كصورة', pcNote: T.ar.pcNote || 'تُرسل القطعة كبطاقة فيها صورتها ووزنها وسعرها. على الجوال تُرسل مباشرة، ومن الكمبيوتر احفظيها ثم أرفقيها في واتساب.', pcOrder: T.ar.pcOrder || 'اطلبيها عبر واتساب' });
 Object.assign(T.en, { savePc: T.en.savePc || 'Save the piece card as an image', pcNote: T.en.pcNote || 'The piece is sent as a card with its photo, weight and price. On a phone it is sent directly; on a computer save it and attach it in WhatsApp.', pcOrder: T.en.pcOrder || 'Order on WhatsApp' });
 async function prodCard(it, o = {}) {
@@ -577,10 +629,34 @@ async function prodCard(it, o = {}) {
 }
 /* مشاركة قطعة ككرت: تُرسم البطاقة ثم تُفتح المشاركة بها، وإن تعذّر الرسم تُشارك الصورة كما كانت */
 async function sharePc(it, o, fn) { let card = null; try { card = await prodCard(it, o) } catch (e) {} const prev = card ? URL.createObjectURL(card) : (o.img || firstImg(it)); fn(card, prev) }
+/* للاستوديو عند التصدير: صورة بطاقة القطعة (JPG خفيفة) تُحفظ مع الموقع لتظهر تحت الرابط في واتساب */
+window.__ogCard = async id => { const it = byId(id); if (!it) return ''; const l0 = lang; lang = 'ar'; let f = null; try { f = await prodCard(it, {}) } finally { lang = l0 } if (!f) return ''; const bm = await createImageBitmap(f), W = 600, H = Math.round(bm.height * W / bm.width), cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.drawImage(bm, 0, 0, W, H); return cv.toDataURL('image/jpeg', .86) + '|' + W + 'x' + H };
 
 /* ===== أمهر العرسان ===== */
+/* كل مهر يمكن أن يكون معرضاً: صورته + صور من زوايا أخرى + فيديو (رفع أو رابط يوتيوب/درايف/mp4) */
+const wedMore = src => ((S.wedMore || {})[src] || []).filter(m => m && m.src);
+const ytId = u => { const m = String(u || '').match(/(?:youtu\.be\/|[?&]v=|shorts\/|embed\/)([\w-]{6,})/); return m && m[1] };
+const drvId = u => { const m = String(u || '').match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{10,})/); return m && m[1] };
+function wedSlide(m) { const s = m.src || '';
+  if (m.type !== 'video') return `<div class="wgi"><img src="${esc(drv(s))}" alt="" draggable="false"></div>`;
+  const y = ytId(s), d = drvId(s);
+  if (y) return `<div class="wgi"><iframe data-src="https://www.youtube.com/embed/${y}?playsinline=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>`;
+  if (d) return `<div class="wgi"><iframe data-src="https://drive.google.com/file/d/${d}/preview" allow="autoplay" allowfullscreen></iframe></div>`;
+  if (/\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(s) || !/^https?:/i.test(s)) return `<div class="wgi"><video src="${esc(s)}" ${m.cover ? `poster="${esc(m.cover)}"` : ''} controls playsinline preload="metadata"></video></div>`;
+  return `<div class="wgi"><a href="${esc(s)}" target="_blank" rel="noopener">${m.cover ? `<img src="${esc(m.cover)}" alt="">` : ''}<span>▶</span></a></div>` }
+function wedGal(src) {
+  const old = $('#lbG'); if (old) { old.querySelectorAll('video').forEach(v => v.pause()); old.remove() }
+  const more = wedMore(src); $('#lbImg').style.display = more.length ? 'none' : ''; if (!more.length) return;
+  const L1 = [{ type: 'image', src }, ...more], g = document.createElement('div'); g.id = 'lbG';
+  g.innerHTML = `<div class="wgs">${L1.map(wedSlide).join('')}</div><button type="button" class="wgar p" aria-label="prev">${ic('chev')}</button><button type="button" class="wgar n" aria-label="next">${ic('chev')}</button><div class="wgd">${L1.map((_, k) => `<i class="${k ? '' : 'on'}"></i>`).join('')}</div>`;
+  $('#lbImg').insertAdjacentElement('afterend', g);
+  const sc = g.querySelector('.wgs'), dots = [...g.querySelectorAll('.wgd i')]; let cur = 0;
+  const act = k => { cur = k; dots.forEach((d, j) => d.classList.toggle('on', j === k)); [...sc.children].forEach((s, j) => { const v = s.querySelector('video'); if (v && j !== k) v.pause(); const f = s.querySelector('iframe'); if (f) { if (j === k && !f.src) f.src = f.dataset.src; else if (j !== k && f.getAttribute('src')) f.removeAttribute('src') } }) };
+  const to = k => { k = Math.max(0, Math.min(L1.length - 1, k)); sc.scrollTo({ left: k * sc.clientWidth, behavior: 'smooth' }); act(k) };
+  sc.addEventListener('scroll', () => { clearTimeout(sc.t); sc.t = setTimeout(() => { const k = Math.round(sc.scrollLeft / sc.clientWidth); if (k !== cur) act(k) }, 90) }, { passive: true });
+  g.querySelector('.wgar.n').onclick = () => to(cur + 1); g.querySelector('.wgar.p').onclick = () => to(cur - 1); act(0) }
 function openWed(i) { const src = S.weddings[i]; if (!src) return; const link = Share.linkFor('w', i);
-  $('#lbImg').src = src; $('#lbWa').href = waLink(`${t('wedMsg')} ${i + 1})\n${link || absImg(src)}`.trim());
+  $('#lbImg').src = src; wedGal(src); $('#lbWa').href = waLink(`${t('wedMsg')} ${i + 1})\n${link || absImg(src)}`.trim());
   $('#lbWa').onclick = e => { e.preventDefault(); Share.wa({ title: `${t('wed')} ${i + 1}`, img: src, link, shopText: `${t('wedMsg')} ${i + 1})` }) };
   $('#lbShare').onclick = () => shareIt(`${t('wed')} ${i + 1}`, src, link); openOv('lb') }
 $('#wed').addEventListener('click', e => { const b = e.target.closest('button'); if (b) openWed(+b.dataset.w) });
@@ -627,7 +703,7 @@ const Results = (() => {
     $('#rSub').textContent = `${list.length} ${t('prod')}`;
     const ch = Filter.summary();
     $('#rChips').innerHTML = ch.length ? ch.map(c => `<span>${esc(c)}</span>`).join('') + `<button type="button" id="rClr">${t('clearFilter')}</button>` : '';
-    $('#rGrid').innerHTML = list.length ? list.map(it => `<button type="button" class="pc2" data-item="${it.id}">${pic(firstImg(it), itIc(it))}${offB(it)}<h4><span>${hl(nm(it))}</span>${hasW(it) ? `<span class="wb">${G(it.weight)}</span>` : ''}</h4>${specM(it)}</button>`).join('')
+    $('#rGrid').innerHTML = list.length ? list.map(it => `<button type="button" class="pc2" data-item="${it.id}">${pic(firstImg(it), itIc(it))}${offB(it)}${d3B(it)}<h4><span>${hl(nm(it))}</span>${hasW(it) ? `<span class="wb">${G(it.weight)}</span>` : ''}</h4>${specM(it)}</button>`).join('')
       : `<div class="empty" style="grid-column:1/-1">${t('noRes')}</div>`;
     if (cat) { $('#rTitle').textContent = nm(CAT(cat)); $('#rGrid').insertAdjacentHTML('afterbegin', catHead(all0, list.length)) }
   }
@@ -657,14 +733,14 @@ const Filter = (() => {
   const fresh = () => ({ cats: new Set(), karats: new Set(), colors: new Set(), pmin: B.pmin, pmax: B.pmax, wmin: B.wmin, wmax: B.wmax, sort: 'new' });
   let F = fresh(), applied = null;
   const closed = new Set();
-  const match = (f, it) => (!f.cats.size || f.cats.has(it.cat)) && (!f.karats.size || f.karats.has(it.karat)) && (!f.colors.size || f.colors.has(it.color))
+  const match = (f, it) => (!f.cats.size || f.cats.has(it.cat)) && (!f.karats.size || f.karats.has(+it.karat)) && (!f.colors.size || f.colors.has(it.color))
     && it.price >= f.pmin && it.price <= f.pmax && (noGold(it) ? !f.karats.size && !f.colors.size : it.weight >= f.wmin && it.weight <= f.wmax);
   const sortL = (f, l) => l.sort({ new: (a, b) => (b.date || 0) - (a.date || 0), low: (a, b) => a.price - b.price, high: (a, b) => b.price - a.price, w: (a, b) => a.weight - b.weight }[f.sort]);
   const sec = (key, icon, title, body) => `<div class="fsec ${closed.has(key) ? 'closed' : ''}" data-s="${key}"><button type="button" class="fhd">${ic(icon)}<span>${title}</span>${ic('down', 'tg')}</button><div class="fct">${body}</div></div>`;
   const dual = (k, min, max, step, a, b, unit) => `<div class="range"><span class="rv" id="${k}a">${unit(a)}</span><div class="dual" data-k="${k}"><div class="tr"></div><div class="fl"></div><input type="range" min="${min}" max="${max}" step="${step}" value="${a}" data-e="min"><input type="range" min="${min}" max="${max}" step="${step}" value="${b}" data-e="max"></div><span class="rv" id="${k}b">${unit(b)}</span></div>`;
   function render() {
     const cats = S.categories.filter(c => c.key !== 'all');
-    const karats = [...new Set(ITEMS.map(i => i.karat))].sort((a, b) => b - a), colors = [...new Set(ITEMS.map(i => i.color))];
+    const karats = [...new Set(ITEMS.filter(i => !noGold(i)).map(i => +i.karat).filter(k => k > 0))].sort((a, b) => b - a), colors = [...new Set(ITEMS.map(i => i.color).filter(c => c && c !== 'undefined'))];
     const sw = { yellow: '#d9b45a', white: '#dcdcdc', rose: '#e8a19a' };
     $('#fbody').innerHTML =
       sec('cat', 'ring', t('fCat'), `<div class="chips">${cats.map(c => `<button type="button" class="chip ${F.cats.has(c.key) ? 'on' : ''}" data-cat="${c.key}">${F.cats.has(c.key) ? ic('check') : ic(c.icon)}${esc(nm(c))}</button>`).join('')}</div>`) +
@@ -785,12 +861,12 @@ const Mahr = (() => {
     if (others.length) h += `<button type="button" class="obtn more" data-more>${st.more ? t('lessOpts') : t('moreOpts')}</button>`;
     return h;
   }
-  const card = (it, on, s) => `<button type="button" class="pc2 ${on ? 'on' : ''}" data-open="${it.id}">${pic(firstImg(it), itIc(it))}<span class="ck">${ic('check')}</span><h4>${esc(nm(it))}<span class="wb">${G(s ? weightOf(s) : it.weight)}</span></h4><div class="m"><div>${t('karatGold')}<b>${it.karat}${it.stone ? ' · ' + nm(it.stone) : ''}</b></div><div>${t('priceS')}<b>${fmt(s ? priceOf(s) : it.price)}</b></div></div></button>`;
+  const card = (it, on, s) => `<button type="button" class="pc2 ${on ? 'on' : ''}" data-open="${it.id}">${pic(firstImg(it), itIc(it))}<span class="ck">${ic('check')}</span><h4><span>${esc(nm(it))}</span><span class="wb">${G(s ? weightOf(s) : it.weight)}</span></h4><div class="m"><div>${t('karatGold')}<b>${it.karat || '—'}${it.stone ? ' · ' + nm(it.stone) : ''}</b></div><div>${t('priceS')}<b>${fmt(s ? priceOf(s) : it.price)}</b></div></div></button>`;
   function step3() { const sets = catItems(M.setsCat); return head('setsT', 'setsS') + `<div class="grid2">${sets.map(i => card(i, !!st.sel[i.id], st.sel[i.id] || null)).join('')}</div>` }
   function step4() {
     const list = Object.values(st.sel);
     return head('cardT', 'cardS') + `<div class="mcard" id="mcard"><div class="mch"><img src="${S.logo}" alt=""><div><h3>${t('myPicks')}</h3><small>${esc(nm(S.brand))}</small></div></div>
-      ${list.length ? list.map(s => { const it = byId(s.id); return `<div class="mi">${pic(firstImg(it), itIc(it))}<div><b>${esc(nm(it))}</b> <span class="wb">${G(weightOf(s))}</span><small>${t('karatGold')} ${it.karat}</small></div><span class="p">${fmt(priceOf(s))} ₪</span></div>` }).join('') : `<div class="empty">${t('empty')}</div>`}
+      ${list.length ? list.map(s => { const it = byId(s.id); return `<div class="mi">${pic(firstImg(it), itIc(it))}<div><b>${esc(nm(it))}</b> <span class="wb">${G(weightOf(s))}</span><small>${t('karatGold')} ${it.karat || '—'}</small></div><span class="p">${fmt(priceOf(s))} ₪</span></div>` }).join('') : `<div class="empty">${t('empty')}</div>`}
       <div class="msum"><span>${t('budgetSel')}</span><b>${budgetTxt()}</b><span>${t('finalTotal')}</span><b>${fmt(total())} ₪</b></div>${apartLine()}<div class="disc">${t('disc')}</div></div>
       <p class="cardnote">${t('cardNote')}</p>`;
   }
@@ -805,8 +881,8 @@ const Mahr = (() => {
       const c = st.step === 3 ? M.setsCat : st.tab, cs = selIn(c).reduce((a, s) => a + priceOf(s), 0);
       f.innerHTML = `<div class="in"><div class="tot"><div><span>${t('catPrice')}</span><b>${fmt(cs)} ₪</b></div><div style="text-align:end"><span>${t('goldTotal')}</span><b>${fmt(total())} ₪</b></div></div><div class="bar ${budgetMax() && counted() > budgetMax() ? 'bad' : ''}"><i style="width:${budgetMax() ? Math.min(100, counted() / budgetMax() * 100) : 0}%"></i></div><button type="button" class="gbtn" data-next>${t('next')}</button></div>`;
     } else if (st.step === 4) {
-      f.innerHTML = `<div class="in"><a class="gbtn" id="mwa" target="_blank" rel="noopener">${ic('wa')}<span>${t('shareWa')}</span></a><button type="button" class="skip" id="msave">${t('saveImg')}</button></div>`;
-      $('#mwa').href = waLink(cardText());
+      f.innerHTML = `<div class="in"><button type="button" class="gbtn" id="mwa">${ic('wa')}<span>${t('shareWa')}</span></button><button type="button" class="skip" id="msave">${t('saveImg')}</button></div>`;
+      $('#mwa').onclick = async () => { const pre = filesOK() ? null : window.open('', '_blank'); toast(t('prepCard')); let f = null; try { f = await saveImage(1) } catch (e) { } await sendShop(cardText(), [f], pre) };
       $('#msave').onclick = saveImage;
     } else {
       f.innerHTML = `<div class="in"><button type="button" class="gbtn" data-next ${st.b === -1 ? 'disabled' : ''}>${t('next')}</button><button type="button" class="skip" data-next>${t('skip')}</button></div>`;
@@ -835,7 +911,7 @@ const Mahr = (() => {
   $('#mfoot').addEventListener('click', e => { if (e.target.closest('[data-next]')) { if (st.step === 1 && st.b === -1 && !e.target.closest('.skip')) { toast(t('noBudget')); return } go(st.step + 1) } });
 
   /* حفظ بطاقة المهر كصورة (رسم على Canvas) */
-  async function saveImage() {
+  async function saveImage(send) {
     try { await document.fonts.ready } catch (e) {}
     const apart = st.setApart && Object.keys(setSel()).length;
     const list = Object.values(st.sel), W = 1080, rowH = 150, H = 420 + list.length * (rowH + 20) + 260 + (apart ? 64 : 0), cv = document.createElement('canvas'), x = cv.getContext('2d');
@@ -862,7 +938,7 @@ const Mahr = (() => {
     x.textAlign = 'center'; x.font = '600 28px Cairo, sans-serif'; x.fillStyle = C.mut; x.fillText(t('disc'), W / 2, y + 20);
     let blob = null; try { blob = await new Promise(r => cv.toBlob(r, 'image/png')) } catch (e) {}
     if (!blob) { toast('⚠️'); return }
-    const f = new File([blob], 'mahr-card.png', { type: 'image/png' });
+    const f = new File([blob], 'mahr-card.png', { type: 'image/png' }); if (send) return f;
     /* آيفون/آيباد: نافذة المشاركة فيها "حفظ الصورة" إلى الصور. غيرها: تنزيل الملف مباشرة إلى الجهاز */
     const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     if (ios) try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: t('cardT') }); return } } catch (e) { if (e && e.name === 'AbortError') return }
@@ -872,7 +948,7 @@ const Mahr = (() => {
   /* نافذة تفاصيل القطعة */
   const Det = (() => {
     let it = null, w = null, browse = false; const sl = $('#dslide');
-    function open(id, mode, o) { it = byId(id); browse = mode === 'browse'; $('#det').dataset.id = id; $('#det').dataset.mode = mode || ''; const s = browse ? null : st.sel[id]; w = s ? (s.w ?? null) : null; $('#det').classList.toggle('browse', browse); paint(); const di = it.imgs.length ? it.imgs : ['']; sl.innerHTML = di.map(x => pic(x, itIc(it))).join(''); sl.scrollLeft = 0; $('#ddots').innerHTML = di.length > 1 ? di.map(() => '<i></i>').join('') : ''; $('#wopts').classList.remove('show'); xOpen(it, o || {}); xPaint(); openOv('det'); sync(); xSync() }
+    function open(id, mode, o) { it = byId(id); browse = mode === 'browse'; $('#det').dataset.id = id; $('#det').dataset.mode = mode || ''; const s = browse ? null : st.sel[id]; w = s ? (s.w ?? null) : null; $('#det').classList.toggle('browse', browse); paint(); const di = it.imgs.length ? it.imgs : ['']; const hv = !!(it.video && !isPkg(it) && !phM()), d3 = has3d(it); if (d3) d3Lib(); sl.innerHTML = (d3 ? `<div class="d3s"><model-viewer src="${esc(it.model)}" alt="${esc(nm(it))}" camera-controls touch-action="pan-y" auto-rotate auto-rotate-delay="1200" rotation-per-second="26deg" interaction-prompt="none" shadow-intensity="1.2" shadow-softness="0.9" exposure="1.1" environment-image="neutral" camera-orbit="25deg 72deg 118%" min-camera-orbit="auto 15deg 45%" max-camera-orbit="auto 165deg 220%" field-of-view="30deg" loading="eager" reveal="auto"></model-viewer><span class="d3h">360° · ${lang === 'ar' ? 'حرّك القطعة بإصبعك' : 'Drag to rotate'}</span></div>` : '') + di.map(x => pic(x, itIc(it))).join('') + (hv ? `<div class="vsl">${yVid(it.video)}</div>` : ''); sl.scrollLeft = 0; const nd = di.length + (hv ? 1 : 0) + (d3 ? 1 : 0); $('#ddots').innerHTML = nd > 1 ? Array(nd).fill('<i></i>').join('') : ''; $('#wopts').classList.remove('show'); xOpen(it, o || {}); xPaint(); openOv('det'); sync(); xSync() }
     const cur = () => ({ id: it.id, w });
     /* البكج والبطاقة والصور المرقّمة (اختيار أكثر من صورة) */
     let pk = null, pw = {}, cs = new Set(), qm = {};
@@ -1116,4 +1192,21 @@ window.__yj = {
     } finally { setTimeout(() => noAnim.remove(), 60) }
   }
 };
+})();
+
+/* ===== إعلان (مثل الإغلاق يوم الجمعة): نافذة عند فتح الموقع، وشارة ثابتة أعلى الصفحة ===== */
+(() => {
+  const S = window.SITE || {}, n = S.notice || {}, L = () => document.documentElement.lang === 'en' ? 'en' : 'ar';
+  const N = o => !o ? '' : typeof o === 'string' ? o : (o[L()] || o.ar || o.en || ''), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const drv = s => { const m = String(s || '').match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=|thumbnail\?id=)([\w-]+)/); return m ? 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w1200' : s };
+  const on = () => n.on && (N(n.title) || N(n.text) || N(n.badge) || n.img);
+  const icI = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
+  function badge() { let b = document.getElementById('nbar'); if (!on() || n.badgeOn === false || !N(n.badge)) { if (b) b.remove(); return }
+    if (!b) { b = document.createElement('button'); b.id = 'nbar'; b.type = 'button'; b.className = 'nbar'; const h = document.querySelector('.top'); if (!h) return; h.parentNode.insertBefore(b, h.nextSibling); b.onclick = open }
+    b.innerHTML = icI + `<span>${esc(N(n.badge))}</span>` }
+  function open() { if (!on()) return; let o = document.getElementById('nov'); if (!o) { o = document.createElement('div'); o.id = 'nov'; o.className = 'nov'; document.body.appendChild(o); o.addEventListener('click', e => { if (e.target === o || e.target.closest('[data-nclose]')) o.classList.remove('show') }) }
+    o.innerHTML = `<div class="nbox" role="dialog" aria-modal="true">${n.img ? `<img src="${esc(drv(n.img))}" alt="">` : ''}<div class="ntx">${N(n.title) ? `<h3>${esc(N(n.title))}</h3>` : ''}${N(n.text) ? `<p>${esc(N(n.text)).replace(/\n/g, '<br>')}</p>` : ''}<button type="button" class="nok" data-nclose="1">${L() === 'en' ? 'OK' : 'حسناً'}</button></div></div>`; o.classList.add('show') }
+  window.__notice = { open, badge };
+  badge(); const lb = document.getElementById('lang'); if (lb) lb.addEventListener('click', () => setTimeout(badge, 30));
+  if (on() && n.popup !== false && !window.__RS_EDIT) { const k = 'yj-nt-' + String(N(n.title) + N(n.text)).length; let seen = false; try { seen = n.once !== false && sessionStorage.getItem(k); sessionStorage.setItem(k, '1') } catch (e) {} if (!seen) { const go = () => { const w = document.getElementById('welcome'); if (w && (w.classList.contains('show') || w.classList.contains('open'))) return setTimeout(go, 400); open() }; setTimeout(go, 1000) } }
 })();

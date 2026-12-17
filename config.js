@@ -66,30 +66,30 @@ window.SITE = {
     }
   },
   "gold": {
-    "price": 348,
-    "change": "+39.8%",
+    "price": 351,
+    "change": "+1.2%",
     "karat": 21,
     "updated": {
-      "ar": "11:21 م",
-      "en": "11:21 PM"
+      "ar": "2:55 م",
+      "en": "2:55 PM"
     },
     "detailsUrl": "https://goldprice.org/ar",
     "history": [
-      245,
-      244,
       246,
       248,
       246,
       247,
       249,
-      348
+      348,
+      347,
+      351
     ],
     "sync": true,
-    "histDay": "2026-12-15",
+    "histDay": "2026-12-17",
     "lastSync": {
-      "at": 1797369670606,
+      "at": 1797512152024,
       "src": "gold-api.com",
-      "oz": 12386.142810496203
+      "oz": 12472.585030559158
     }
   },
   "welcome": {
@@ -97,7 +97,20 @@ window.SITE = {
     "img": "assets/img/welcome.jpg"
   },
   "hero": {
-    "img": "assets/img/hero.jpg"
+    "img": "assets/img/hero.jpg",
+    "more": [
+      {
+        "img": "assets/img/u-usz7zr7ew.jpg",
+        "title": {
+          "ar": "أجمل المهور",
+          "en": "The Most Beautiful Ponies"
+        },
+        "sub": {
+          "ar": "اختر ستاند المهر الذي يعجبك",
+          "en": "Choose the Pony Stand You Like"
+        }
+      }
+    ]
   },
   "mahrPromoImg": "assets/img/welcome.jpg",
   "categories": [
@@ -350,13 +363,15 @@ window.SITE = {
       "weight": 5.2,
       "price": 2700,
       "color": "yellow",
-      "date": 9,
+      "date": 8.999,
       "imgs": [
         "assets/img/r1.jpg",
         "assets/img/r2.jpg",
         "assets/img/r3.jpg"
       ],
-      "home": false
+      "home": false,
+      "model": "assets/models/r-lira-halabi-inkw9rrow.glb",
+      "d3": true
     },
     {
       "id": "n-lira",
@@ -431,7 +446,7 @@ window.SITE = {
       "weight": 2.1,
       "price": 1700,
       "color": "yellow",
-      "date": 8,
+      "date": 7.999,
       "imgs": [
         "assets/img/r-circles.jpg"
       ]
@@ -459,7 +474,7 @@ window.SITE = {
       "weight": 2,
       "price": 1650,
       "color": "yellow",
-      "date": 8,
+      "date": 7.998,
       "imgs": [
         "assets/img/u-bp9j74t76.jpg"
       ]
@@ -503,7 +518,7 @@ window.SITE = {
       "weight": 3.1,
       "price": 2500,
       "color": "yellow",
-      "date": 7,
+      "date": 6.999,
       "imgs": [
         "assets/img/u-a674oepti.jpg"
       ]
@@ -517,7 +532,7 @@ window.SITE = {
       "weight": 2.2,
       "price": 1900,
       "color": "white",
-      "date": 6,
+      "date": 5.999,
       "imgs": [
         "assets/img/u-4sqep1i1k.jpg",
         "assets/img/u-cjsts7ugf.jpg"
@@ -546,7 +561,7 @@ window.SITE = {
       "weight": 6.3,
       "price": 5200,
       "color": "yellow",
-      "date": 6,
+      "date": 5.998,
       "imgs": [
         "assets/img/u-b1c38athr.jpg"
       ]
@@ -560,7 +575,7 @@ window.SITE = {
       "weight": 22.5,
       "price": 18350,
       "color": "yellow",
-      "date": 9,
+      "date": 8.998,
       "imgs": [
         "assets/img/s1.jpg"
       ]
@@ -574,7 +589,7 @@ window.SITE = {
       "weight": 19.8,
       "price": 16100,
       "color": "white",
-      "date": 8,
+      "date": 7.997,
       "stone": {
         "ar": "زركون",
         "en": "Zircon"
@@ -593,7 +608,7 @@ window.SITE = {
       "weight": 18.4,
       "price": 15050,
       "color": "yellow",
-      "date": 7,
+      "date": 6.998,
       "imgs": [
         "assets/img/s3.jpg"
       ]
@@ -607,7 +622,7 @@ window.SITE = {
       "weight": 25.1,
       "price": 20520,
       "color": "yellow",
-      "date": 6,
+      "date": 5.997,
       "stone": {
         "ar": "زركون",
         "en": "Zircon"
@@ -625,7 +640,7 @@ window.SITE = {
       "weight": 3,
       "price": 15,
       "color": "yellow",
-      "date": 9,
+      "date": 8.997,
       "imgs": [
         "assets/img/u-3t45u2lqf.jpg",
         "assets/img/u-6roy9bfcb.jpg",
@@ -1158,5 +1173,40 @@ window.SITE = {
       "en": "Gift boxes",
       "icon": "gbox"
     }
-  ]
+  ],
+  "d3": {
+    "on": true
+  },
+  "d3o": {
+    "assets/models/r-lira-halabi-inkw9rrow.glb": 25211284
+  },
+  "notice": {
+    "on": false,
+    "popup": true,
+    "once": true,
+    "badgeOn": true,
+    "badge": {
+      "ar": "",
+      "en": ""
+    },
+    "title": {
+      "ar": "",
+      "en": ""
+    },
+    "text": {
+      "ar": "",
+      "en": ""
+    },
+    "img": ""
+  },
+  "wedMore": {
+    "assets/img/wed1.jpg": [
+      {
+        "type": "video",
+        "src": "assets/video/u-i65grcukh.mp4",
+        "cover": "assets/img/u-bjxidwumd.jpg"
+      }
+    ]
+  },
+  "ogPages": 1
 };
